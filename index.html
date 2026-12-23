@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Christmas Mode receiver</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+</style>
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+</head>
+<body>
+<iframe id="santa" allow="autoplay" src="https://santatracker.google.com/" title="Google Santa Tracker"></iframe>
+<script>
+const NS = 'urn:x-cast:christmas.mode';
+const HOME = 'https://santatracker.google.com/';
+const frame = document.getElementById('santa');
+function open(url) {
+  let u;
+  try { u = new URL(url || HOME, HOME); } catch (e) { return; }
+  if (u.origin === new URL(HOME).origin) frame.src = u.href;
+}
+const ctx = cast.framework.CastReceiverContext.getInstance();
+ctx.addCustomMessageListener(NS, e => {
+  const m = e.data || {};
+  if (m.action === 'open') open(m.url);
+  if (m.action === 'reload') open(frame.src);
+});
+const options = new cast.framework.CastReceiverOptions();
+options.disableIdleTimeout = true;
+options.skipPlayersLoad = true;
+options.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
+ctx.start(options);
+</script>
+</body>
+</html>
