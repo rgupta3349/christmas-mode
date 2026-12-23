@@ -10,7 +10,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>
 <body>
-<iframe id="santa" allow="autoplay" src="https://santatracker.google.com/" title="Google Santa Tracker"></iframe>
+<iframe id="santa" allow="autoplay" src="https://santatracker.google.com/?ignore=1" title="Google Santa Tracker"></iframe>
 <script>
 const NS = 'urn:x-cast:christmas.mode';
 const HOME = 'https://santatracker.google.com/';
@@ -18,7 +18,10 @@ const frame = document.getElementById('santa');
 function open(url) {
   let u;
   try { u = new URL(url || HOME, HOME); } catch (e) { return; }
-  if (u.origin === new URL(HOME).origin) frame.src = u.href;
+  if (u.origin !== new URL(HOME).origin) return;
+  u.searchParams.set('ignore', '1');
+  u.searchParams.set('r', Date.now());
+  frame.src = u.href;
 }
 const ctx = cast.framework.CastReceiverContext.getInstance();
 ctx.addCustomMessageListener(NS, e => {
