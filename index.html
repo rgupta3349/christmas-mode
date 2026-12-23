@@ -10,12 +10,16 @@ cast-media-player{display:none;position:fixed;inset:0;width:100%;height:100%;
   --background-color:#000;--splash-image:none;--logo-image:none}
 body.video iframe{display:none}
 body.video cast-media-player{display:block}
+#live{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+body.live iframe{display:none}
+body.live #live{display:block}
 </style>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>
 <body>
 <iframe id="santa" allow="autoplay" src="https://santatracker.google.com/?ignore=1" title="Google Santa Tracker"></iframe>
 <cast-media-player></cast-media-player>
+<img id="live" alt="">
 <script>
 const NS = 'urn:x-cast:christmas.mode';
 const HOME = 'https://santatracker.google.com/';
@@ -30,16 +34,45 @@ function open(url) {
   u.searchParams.set('ignore', '1');
   u.searchParams.set('r', Date.now());
   santaURL = u.href;
+  stopLive();
   if (document.body.classList.contains('video')) {
     document.body.classList.remove('video');
     try { player.stop(); } catch (e) {}
   }
   frame.src = santaURL;
 }
-// A video (the glasses live feed) replaces Santa: the tracker is unloaded so the Chromecast only plays the video.
+// The glasses live feed replaces Santa (the tracker is unloaded). For the wall video from samar, the page first
+// shows samar's picture feed (live.mjpeg, about 1 s behind live); if no picture shows within 6 s it plays the video
+// (HLS, ~8 s behind) instead.
+const live = document.getElementById('live');
+let wallLoad = null, liveTimer = null, playVideo = false;
+function stopLive() {
+  clearTimeout(liveTimer);
+  document.body.classList.remove('live');
+  live.onerror = null;
+  live.removeAttribute('src');
+}
+function videoInstead() {
+  if (!document.body.classList.contains('live')) return;
+  stopLive();
+  if (wallLoad) { playVideo = true; player.load(wallLoad); }
+}
 player.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, req => {
-  document.body.classList.add('video');
   frame.src = 'about:blank';
+  const url = (req.media && (req.media.contentUrl || req.media.contentId)) || '';
+  if (!playVideo && /\/wall\/[^/]+\/index\.m3u8$/.test(url)) {
+    wallLoad = req;
+    document.body.classList.remove('video');
+    document.body.classList.add('live');
+    live.onerror = videoInstead;
+    live.src = url.replace(/index\.m3u8$/, 'live.mjpeg') + '?r=' + Date.now();
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => { if (!live.naturalWidth) videoInstead(); }, 6000);
+    return new cast.framework.messages.ErrorData(cast.framework.messages.ErrorType.LOAD_CANCELLED);
+  }
+  playVideo = false;
+  stopLive();
+  document.body.classList.add('video');
   return req;
 });
 // Keep the glasses video close to live: if playback has fallen more than 4 s behind the newest video (e.g. after
