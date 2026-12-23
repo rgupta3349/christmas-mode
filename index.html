@@ -89,6 +89,9 @@ ctx.addCustomMessageListener(NS, e => {
   const m = e.data || {};
   if (m.action === 'open') open(m.url);
   if (m.action === 'reload') open(santaURL);
+  // samar turns the wall off when streaming stops: end the cast only if it shows the glasses (Santa stays on).
+  const showsGlasses = document.body.classList.contains('live') || document.body.classList.contains('video');
+  if (m.action === 'wallOff' && showsGlasses) ctx.stop();
 });
 const options = new cast.framework.CastReceiverOptions();
 options.disableIdleTimeout = true;
