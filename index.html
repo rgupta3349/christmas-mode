@@ -42,6 +42,16 @@ player.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, req => {
   frame.src = 'about:blank';
   return req;
 });
+// Keep the glasses video close to live: if playback has fallen more than 4 s behind the newest video (e.g. after
+// a Wi-Fi hiccup), jump forward to 2 s behind it.
+setInterval(() => {
+  if (!document.body.classList.contains('video')) return;
+  try {
+    const r = player.getLiveSeekableRange && player.getLiveSeekableRange();
+    const t = player.getCurrentTimeSec();
+    if (r && r.end - t > 4) player.seek(r.end - 2);
+  } catch (e) {}
+}, 3000);
 ctx.addCustomMessageListener(NS, e => {
   const m = e.data || {};
   if (m.action === 'open') open(m.url);
@@ -49,6 +59,11 @@ ctx.addCustomMessageListener(NS, e => {
 });
 const options = new cast.framework.CastReceiverOptions();
 options.disableIdleTimeout = true;
+// Resume after a stall with 1 s of video buffered instead of waiting for more (less lag on the live feed).
+const playback = new cast.framework.PlaybackConfig();
+playback.autoResumeDuration = 1;
+playback.autoResumeNumberOfSegments = 1;
+options.playbackConfig = playback;
 options.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
 ctx.start(options);
 </script>
