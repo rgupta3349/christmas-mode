@@ -6,32 +6,49 @@
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+cast-media-player{display:none;position:fixed;inset:0;width:100%;height:100%;
+  --background-color:#000;--splash-image:none;--logo-image:none}
+body.video iframe{display:none}
+body.video cast-media-player{display:block}
 </style>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>
 <body>
 <iframe id="santa" allow="autoplay" src="https://santatracker.google.com/?ignore=1" title="Google Santa Tracker"></iframe>
+<cast-media-player></cast-media-player>
 <script>
 const NS = 'urn:x-cast:christmas.mode';
 const HOME = 'https://santatracker.google.com/';
 const frame = document.getElementById('santa');
+const ctx = cast.framework.CastReceiverContext.getInstance();
+const player = ctx.getPlayerManager();
+let santaURL = frame.src;
 function open(url) {
   let u;
   try { u = new URL(url || HOME, HOME); } catch (e) { return; }
   if (u.origin !== new URL(HOME).origin) return;
   u.searchParams.set('ignore', '1');
   u.searchParams.set('r', Date.now());
-  frame.src = u.href;
+  santaURL = u.href;
+  if (document.body.classList.contains('video')) {
+    document.body.classList.remove('video');
+    try { player.stop(); } catch (e) {}
+  }
+  frame.src = santaURL;
 }
-const ctx = cast.framework.CastReceiverContext.getInstance();
+// A video (the glasses live feed) replaces Santa: the tracker is unloaded so the Chromecast only plays the video.
+player.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, req => {
+  document.body.classList.add('video');
+  frame.src = 'about:blank';
+  return req;
+});
 ctx.addCustomMessageListener(NS, e => {
   const m = e.data || {};
   if (m.action === 'open') open(m.url);
-  if (m.action === 'reload') open(frame.src);
+  if (m.action === 'reload') open(santaURL);
 });
 const options = new cast.framework.CastReceiverOptions();
 options.disableIdleTimeout = true;
-options.skipPlayersLoad = true;
 options.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
 ctx.start(options);
 </script>
